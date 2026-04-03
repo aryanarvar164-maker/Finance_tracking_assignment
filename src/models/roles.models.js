@@ -1,11 +1,17 @@
 import mongoose,{Schema} from "mongoose";
 
 const roleSchema = new Schema({
-    role:{
+    name:{
         type: String,
+        enum:["admin","viewer","analyst"],
         required:true
     },
     can_view:{
+        type: Boolean,
+        default:false,
+        required:true
+    },
+    can_view_record:{
         type: Boolean,
         default:false,
         required:true
