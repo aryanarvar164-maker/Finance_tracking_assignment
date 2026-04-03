@@ -1,7 +1,7 @@
 import {asynchandler} from "../utlis/asynchandler.js"
 import {ApiError} from "../utlis/apiError..js"
 import {User} from "../models/user.models.js"
-import {uploadOnCloudinary} from "../utlis/cloudinary.js"
+// import {uploadOnCloudinary} from "../utlis/cloudinary.js"
 import {ApiResponse} from "../utlis/Apiresponse.js"
 import JWT from "jsonwebtoken"
 import mongoose from "mongoose"
@@ -43,24 +43,24 @@ const registerUser=asynchandler(async(req,res)=>{
 
     // console.log("the body  :> ",res.body);
 
-    const avatarLocalPath=req.files?.avatar[0]?.path;
-    const coverImageLocalPath=req.files?.coverImage[0]?.path;
+    // const avatarLocalPath=req.files?.avatar[0]?.path;
+    // const coverImageLocalPath=req.files?.coverImage[0]?.path;
 
-    if (!avatarLocalPath) {
-        throw new ApiError(400,"Avatar was mendatory to fill")
-    }
+    // if (!avatarLocalPath) {
+    //     throw new ApiError(400,"Avatar was mendatory to fill")
+    // }
     
-    const avatar=await uploadOnCloudinary(avatarLocalPath);
-    const coverImage=await uploadOnCloudinary(coverImageLocalPath);
+    // const avatar=await uploadOnCloudinary(avatarLocalPath);
+    // const coverImage=await uploadOnCloudinary(coverImageLocalPath);
 
-    if(!avatar){
-        throw new ApiError(400,"Avatar was mendatory to fill")
-    }
+    // if(!avatar){
+    //     throw new ApiError(400,"Avatar was mendatory to fill")
+    // }
 
     const user = await User.create({
         fullName,
-        avatar:avatar.url,
-        coverImage:coverImage?.url || "",
+        // avatar:avatar.url,
+        // coverImage:coverImage?.url || "",
         email,
         password,
         username : username.toLowerCase()
@@ -144,6 +144,17 @@ const loginUser=asynchandler(async(req,res)=>{
         )
     )
 
+})
+
+const getUserStatus = asynchandler(async(req,res)=>{
+     if (!req.user) {
+        throw new ApiError(401, "Unauthorized request");
+    }
+    return res
+    .status(200)
+    .json(
+        new ApiResponse(200, {status:req.user.status}, "user status fetched successfully")
+    )
 })
 
 const logoutUser = asynchandler(async(req, res) => {
@@ -269,111 +280,40 @@ const updateAccountDetails = asynchandler(async(req,res)=>{
     )
 })
 
-const updateUserAvatar = asynchandler(async(req,res)=>{
-    const avatarLocalPath = req.file?.path
 
-    if (!avatarLocalPath) {
-        throw new ApiError(400, "avatar file was missing")
-    }
-
-    const avatar = await uploadOnCloudinary(avatarLocalPath)
-
-    if(!avatar?.url){
-        throw new ApiError(500, "avatar image on cloudinary was failed")
-    }
-
-    const user = await User.findByIdAndUpdate(
-        req.user?._id,
-        {
-            $set:{
-                avatar:avatar.url
-            }
-        },
-        {new:true}
-    ).select("-password")
-
-    return res
-    .status(200)
-    .json(
-        new ApiResponse(200, user, "updated avatar image")
-    )
-})
-
-const updateUserCoverImage = asynchandler(async(req,res)=>{
-    const coverImageLocalPath = req.file?.path
-
-    if (!coverImageLocalPath) {
-        throw new ApiError(400, "cover image file was missing")
-    }
-
-    const coverImage = await uploadOnCloudinary(coverImageLocalPath)
-
-    if(!coverImage?.url){
-        throw new ApiError(500, "cover image on cloudinary was failed")
-    }
-
-    const user = await User.findByIdAndUpdate(
-        req.user?._id,
-        {
-            $set:{
-                coverImage:coverImage.url
-            }
-        },
-        {new:true}
-    ).select("-password")
-
-    return res
-    .status(200)
-    .json(
-        new ApiResponse(200, user, "updated cover image")
-    )
-})
-
-const getUserChannelProfile = asynchandler(async(req,res)=>{
+const getRolesProfile = asynchandler(async(req,res)=>{
     const { username } = req.params
-
+    
     if(!username){
         throw new ApiError(400, "username is not found")
     }
-
-    const channel = await User.aggregate([
+    
+    const roles = await User.aggregate([
         {
             $match:{
             username:username
-            }
+        }
         },
 
         {
             $lookup:{
-                from:"subscriptions",            //always right the dp name menas plural small letter
+                from:"roles",            //always right the dp name menas plural small letter
                 localField:"_id",
-                foreignField:"channel",
-                as:"channel-subsriber"
+                foreignField:"role_id",
+                as:"roles-users"
             }
         },
+        // {
+            //     $lookup:{
+                //         from:"subscriptions",            //always right the dp name menas plural small letter
+                //         localField:"_id",
+                //         foreignField:"subscriber",
+        //         as:"user-subscribed-channels"
+        //     }
+        // },
         {
-            $lookup:{
-                from:"subscriptions",            //always right the dp name menas plural small letter
-                localField:"_id",
-                foreignField:"subscriber",
-                as:"user-subscribed-channels"
-            }
-        },
-        {
-            $addFields:{
-                subscriberCount:{
-                    $size:"$channel-subsriber"
-                },
-                channelSubscribedTo:{
-                    $size:"$user-subscribed-channels"
-                },
-                isSubscribed:{
-                    $cond:{
-                        if:{$in:[req.user?._id,"$channel-subsriber?.subscriber"]},
-                        then:true,
-                        else:false
-                    }
-                }
+            $addFields: {
+                role: { $first: "$roles-users" }
             }
         },
         {
@@ -381,75 +321,135 @@ const getUserChannelProfile = asynchandler(async(req,res)=>{
                 username:1,
                 fullName:1,
                 email:1,
-                avatar:1,
-                coverImage:1,
-                isSubscribed:1,
-                subscriberCount:1,
-                channelSubscribedTo:1
+                // avatar:1,
+                // coverImage:1,
+                // isSubscribed:1,
+                // subscriberCount:1,
+                // channelSubscribedTo:1
+                // roles-users:1,
             }
         }
     ])
 
-    if(!channel?.length){
+    if(!roles?.length){
         return new ApiError(400,"channel not exist")
     }
-
-    return res
-    .status(200)
-    .jaon(
-        new ApiResponse(200,channel[0],"channel data fetched succesfully")
-    )
-
-})
-
-const getWatchHistory = asynchandler(async(req,res)=>{
-    const user = await User.aggregate([
-        {
-            $match:{
-                _id: new mongoose.Types.ObjectId(req.user?._id)
-            }
-        },
-        {
-            $lookup:{
-                from:"videos",
-                localField:"watchHistory",
-                foreignField:"_id",
-                as:"watchHistory",
-                pipeline:[
-                    {
-                        $lookup:{
-                            from:"users",
-                            localField:"owner",
-                            foreignField:"_id",
-                            as:"owner",
-                            pipeline:[
-                                {
-                                    $project:{
-                                        fullName:1,
-                                        username:1,
-                                        avatar:1
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    {
-                       $addFields:{
-                        owner:{
-                            $first:"$owner"
-                        }
-                       } 
-                    }
-                ]
-            }
-        }
-    ])
+    
     return res
     .status(200)
     .json(
-        new ApiResponse(200, user[0].watchHistory, "watchHistory fetch successfully")
+        new ApiResponse(200,roles[0],"channel data fetched succesfully")
     )
+    
 })
+
+// const updateUserAvatar = asynchandler(async(req,res)=>{
+//     const avatarLocalPath = req.file?.path
+
+//     if (!avatarLocalPath) {
+//         throw new ApiError(400, "avatar file was missing")
+//     }
+
+//     const avatar = await uploadOnCloudinary(avatarLocalPath)
+
+//     if(!avatar?.url){
+//         throw new ApiError(500, "avatar image on cloudinary was failed")
+//     }
+
+//     const user = await User.findByIdAndUpdate(
+//         req.user?._id,
+//         {
+//             $set:{
+//                 avatar:avatar.url
+//             }
+//         },
+//         {new:true}
+//     ).select("-password")
+
+//     return res
+//     .status(200)
+//     .json(
+//         new ApiResponse(200, user, "updated avatar image")
+//     )
+// })
+
+// const updateUserCoverImage = asynchandler(async(req,res)=>{
+//     const coverImageLocalPath = req.file?.path
+
+//     if (!coverImageLocalPath) {
+//         throw new ApiError(400, "cover image file was missing")
+//     }
+
+//     const coverImage = await uploadOnCloudinary(coverImageLocalPath)
+
+//     if(!coverImage?.url){
+//         throw new ApiError(500, "cover image on cloudinary was failed")
+//     }
+
+//     const user = await User.findByIdAndUpdate(
+//         req.user?._id,
+//         {
+//             $set:{
+//                 coverImage:coverImage.url
+//             }
+//         },
+//         {new:true}
+//     ).select("-password")
+
+//     return res
+//     .status(200)
+//     .json(
+//         new ApiResponse(200, user, "updated cover image")
+//     )
+// })
+// const getWatchHistory = asynchandler(async(req,res)=>{
+//     const user = await User.aggregate([
+//         {
+//             $match:{
+//                 _id: new mongoose.Types.ObjectId(req.user?._id)
+//             }
+//         },
+//         {
+//             $lookup:{
+//                 from:"videos",
+//                 localField:"watchHistory",
+//                 foreignField:"_id",
+//                 as:"watchHistory",
+//                 pipeline:[
+//                     {
+//                         $lookup:{
+//                             from:"users",
+//                             localField:"owner",
+//                             foreignField:"_id",
+//                             as:"owner",
+//                             pipeline:[
+//                                 {
+//                                     $project:{
+//                                         fullName:1,
+//                                         username:1,
+//                                         avatar:1
+//                                     }
+//                                 }
+//                             ]
+//                         }
+//                     },
+//                     {
+//                        $addFields:{
+//                         owner:{
+//                             $first:"$owner"
+//                         }
+//                        } 
+//                     }
+//                 ]
+//             }
+//         }
+//     ])
+//     return res
+//     .status(200)
+//     .json(
+//         new ApiResponse(200, user[0].watchHistory, "watchHistory fetch successfully")
+//     )
+// })
 
 export {
     registerUser,
@@ -460,8 +460,9 @@ export {
     changeCurrentPassword,
     getCurrentUser,
     updateAccountDetails,
-    updateUserAvatar,
-    updateUserCoverImage,
-    getUserChannelProfile,
-    getWatchHistory
+    // updateUserAvatar,
+    // updateUserCoverImage,
+    getRolesProfile,
+    getUserStatus
+    // getWatchHistory
 }

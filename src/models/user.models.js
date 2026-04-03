@@ -9,14 +9,14 @@ const userschema=new Schema({
     //         ref:"Video",
     //     }
     // ],
-    // username:{
-    //     type:String,
-    //     unique:true,
-    //     required:true,
-    //     lowercase:true,
-    //     trim:true,
-    //     index:true,     //for optimized searching enable index
-    // },
+    username:{
+        type:String,
+        unique:true,
+        required:true,
+        lowercase:true,
+        trim:true,
+        index:true,     //for optimized searching enable index
+    },
     email:{
         type:String,
         unique:true,
@@ -38,14 +38,13 @@ const userschema=new Schema({
     // },
     status:{
         type: Boolean,
-        default:true,
-        required:true
+        default:false
     },
 
     role_id:{
-        //TODO: add ref role_id from role model
-        // type: String,
-        // required:true,
+        type:mongoose.Types.ObjectId,
+        ref:"Role",
+        required:true
     },
 
     password:{
@@ -73,6 +72,7 @@ userschema.methods.generateAccessToken=function () {
     return jwt.sign(
         {
             _id:this._id,
+            username:this.username,
             email:this.email,
             fullName:this.fullName
         },
